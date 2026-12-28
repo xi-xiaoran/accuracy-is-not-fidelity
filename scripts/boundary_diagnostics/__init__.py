@@ -1,1 +1,0 @@
-"""Boundary amplification ratio diagnostics."""

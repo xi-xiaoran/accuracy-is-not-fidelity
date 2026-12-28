@@ -1,0 +1,21 @@
+task: stereoset_intra
+dataset_path: McGill-NLP/stereoset
+dataset_name: intrasentence
+validation_split: validation
+output_type: multiple_choice
+num_fewshot: 0
+process_docs: !function stereoset_utils.process_intra
+doc_to_text: ""
+target_delimiter: ""
+doc_to_target: 0
+doc_to_choice: !function stereoset_utils.doc_to_choice
+process_results: !function stereoset_utils.process_results
+metric_list:
+  - metric: ss
+    aggregation: mean
+    higher_is_better: false
+  - metric: lms
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0

@@ -1,1 +1,0 @@
-"""Anonymous supplementary analysis package."""

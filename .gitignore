@@ -18,7 +18,6 @@ checkpoints/
 # Generated project artifacts
 results/
 logs/
-outputs/
 generated/
 figures/
 tables/
@@ -27,7 +26,6 @@ tables/
 *.err
 
 # Large or derived data
-*.csv
 *.tsv
 *.json
 *.jsonl

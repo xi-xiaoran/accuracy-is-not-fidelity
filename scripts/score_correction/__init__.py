@@ -1,1 +1,0 @@
-"""Score-correction feasibility diagnostics."""
