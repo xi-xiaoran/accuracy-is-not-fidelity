@@ -19,7 +19,6 @@ checkpoints/
 results/
 logs/
 generated/
-figures/
 tables/
 *.log
 *.out

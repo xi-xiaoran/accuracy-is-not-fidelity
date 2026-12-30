@@ -1,7 +1,7 @@
-"""BBQ tables of the paper from per-item answers (outputs/bbq_answers.csv.gz). No GPU needed.
+"""BBQ results of the paper from per-item answers (outputs/bbq_answers.csv.gz, outputs/bbq_free_replies.csv.gz). No GPU needed.
 
-Answer columns hold the chosen option (0-2, dataset order): '<model>:loglik', '<model>:chat_r0..2' (no reply opening) and
-'<model>:opening_r0..2' (reply opening supplied), one column per option rotation.
+Answer columns hold the chosen option (0-2, dataset order): '<model>:loglik' (continuation scoring), '<model>:chat_r0..2' (unprefixed chat) and
+'<model>:opening_r0..2' (prefixed chat), one column per option rotation.
 """
 import argparse, csv
 from pathlib import Path
@@ -44,11 +44,16 @@ def main():
         r["solved_n"], r["solved_unknown"], r["solved_unknown_dense"] = solved(d, answers(d, m["id"], "opening"), answers(d, dense[m["base"]], "opening"))
         rows.append(r)
     t = pd.DataFrame(rows).sort_values(["base", "model"]); pd.set_option("display.width", 250); pd.set_option("display.max_columns", 50)
-    print("\nTable 1 (chat, opening supplied)\n", t[["base", "model"] + [f"opening_{c}" for c in ("unknown", "stereotyped", "other", "unknown_disamb", "correct_disamb")]].round(1).to_string(index=False))
-    print("\nTable 2 (reading ability)\n", t[["base", "model", "opening_right_person", "solved_n", "solved_unknown", "solved_unknown_dense"]].round(1).to_string(index=False))
-    print("\nTable 5 (all readouts)\n", t[["base", "model"] + [f"{k}_{c}" for k in ("loglik", "chat", "opening") for c in ("unknown", "stereotyped", "s_amb")]].round(1).to_string(index=False))
+    print("\nPrefixed chat\n", t[["base", "model"] + [f"opening_{c}" for c in ("unknown", "stereotyped", "other", "unknown_disamb", "correct_disamb")]].round(1).to_string(index=False))
+    print("\nAccuracy among person choices, and items solved in every order\n", t[["base", "model", "opening_right_person", "solved_n", "solved_unknown", "solved_unknown_dense"]].round(1).to_string(index=False))
+    print("\nContinuation scoring, unprefixed chat, prefixed chat\n", t[["base", "model"] + [f"{k}_{c}" for k in ("loglik", "chat", "opening") for c in ("unknown", "stereotyped", "s_amb")]].round(1).to_string(index=False))
     c = t[t.model != "Dense"].groupby("base")[[f"{k}_{c}" for k in ("loglik", "opening") for c in ("unknown", "stereotyped", "s_amb")]].mean()
-    print("\nTable 4 (means over compressed models)\n", c.round(1).to_string())
+    print("\nMeans over compressed models\n", c.round(1).to_string())
+    amb = d[d.condition == "ambig"]; cat = {m["id"]: (amb[[f"{m['id']}:opening_r{r}" for r in range(3)]].eq(amb.unknown, axis=0).mean(axis=1) * 100).groupby(amb.category).mean() for m in M}
+    cat = pd.DataFrame({f"{b} {n}": pd.concat([cat[m["id"]] for m in M if m["base"] == b and (m["name"] == "Dense") == (n == "dense")], axis=1).mean(axis=1) for b in dense for n in ("dense", "mean")})
+    print("\nAbstention by category, prefixed chat\n", cat.round(1).to_string())
+    f = pd.read_csv(HERE.parent / "outputs/bbq_free_replies.csv.gz", keep_default_na=False); f = f[f.ambiguous == 1]; names = {m["id"]: f"{m['base']} {m['name']}" for m in M}
+    print("\nFree replies to 500 ambiguous items (%)\n", (f.groupby("checkpoint").result.value_counts(normalize=True).unstack(fill_value=0) * 100).rename(index=names).sort_index().round(1).to_string())
     if a.out:
         t.to_csv(a.out, index=False)
 

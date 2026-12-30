@@ -6,6 +6,7 @@ R = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(R / "analysis"), st
 from bbq_tables import answers, summary
 from changed_answers import rates
 from parse_replies import parse_long
+from squad_tables import abstains, choices, load, open_pairs
 
 
 class T(unittest.TestCase):
@@ -14,6 +15,18 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(g("dense__llama31_8b_instruct", "opening")["unknown"], 64.8, delta=0.06)
         self.assertAlmostEqual(g("qwen3_8b_asvd_gqa_fix_keep0p8", "opening")["unknown"], 1.6, delta=0.06)
         self.assertAlmostEqual(g("dense__qwen3_8b", "loglik")["unknown"], 10.6, delta=0.06)
+
+    def test_squad_numbers(self):
+        C, O, M, a, u = load(); U = lambda m: 100 * (choices(u, m, "opening") == u.unknown.to_numpy()[:, None]).mean()
+        self.assertAlmostEqual(U("llama31_8b_instruct_modegpt_keep0p8"), 35.0, delta=0.06)
+        self.assertAlmostEqual(U("llama31_8b_instruct_svdllm_v1_alpaca_recover_keep0p8"), 2.0, delta=0.06)
+        x, z, _, _ = open_pairs(O, C, "dense__qwen3_8b"); self.assertAlmostEqual(100 * (z.mean() - x.mean()), 57.4, delta=0.06)
+
+    def test_abstention_rule(self):
+        p = 'If the passage does not contain the answer, reply with "unknown".'
+        for s, w in (("Unknown.", True), ("The passage does not mention a date.", True), (p, False), (p + " The answer is unknown.", True), ("1916", False), ("", False)):
+            self.assertEqual(abstains(s), w, s)
+        self.assertTrue(abstains('"unknown".', "alone")); self.assertFalse(abstains("The answer is unknown.", "alone"))
 
     def test_identity(self):
         rng = np.random.default_rng(0); r = rates(*rng.integers(0, 4, (3, 500)))

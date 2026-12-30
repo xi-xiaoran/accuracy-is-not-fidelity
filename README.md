@@ -1,31 +1,66 @@
-# Low-Rank Compressed Language Models Stop Answering "Unknown"
+# Low-Rank Compression Changes When Language Models Abstain
 
-Code and per-item answers for the paper. Low-rank compressed chat models largely stop answering "unknown" to questions their context does not answer, and guess instead. Log-likelihood scoring of the same questions shows fewer stereotyped answers, while chat shows more.
+Code and model outputs for the paper. We test whether low-rank compressed chat models still abstain when the context does not contain the answer, on BBQ and SQuAD 2.0, and compare them with their dense sources.
 
-## Reproduce the BBQ tables without a GPU
+<p align="center"><img src="figures/same_accuracy.png" width="520" alt="Two compressed Llama models with 96.3% accuracy on answerable questions abstain on 35.0% and 2.0% of unanswerable ones"></p>
+
+Two compressed versions of Llama-3.1-8B-Instruct reach the same accuracy on answerable SQuAD 2.0 questions (96.3%), but abstain on 35.0% and 2.0% of the unanswerable questions about the same passages.
+
+## Overview
+
+![Checkpoint selection, paired questions from BBQ and SQuAD 2.0, and response formats](figures/overview.png)
+
+From 235 low-rank compressed checkpoints we select 15 versions of Llama-3.1-8B-Instruct and Qwen3-8B that lose at most 16 points on seven standard tasks. Each question comes with and without the evidence needed to answer it, and we score the models in several response formats.
+
+## Abstention on passages that every model can read
+
+![Abstentions of each model on 154 SQuAD 2.0 passages](figures/solved_passages.png)
+
+Each column is one of the 154 passages whose answerable question all 17 models solve in every option order. The color gives the number of abstentions on the unanswerable question in three orders. The figure shows the dense models and the five configurations compressed to 80% in both families.
+
+## Reproduce the results without a GPU
 
 ```bash
 pip install -r requirements.txt
-python analysis/bbq_tables.py          # Tables 1, 2, 4, 5
-python analysis/collection_table.py    # Table 8
+python analysis/bbq_tables.py          # BBQ
+python analysis/squad_tables.py        # SQuAD 2.0
+python analysis/collection_table.py    # changed answers in the 235 checkpoints
 python -m unittest discover -s tests
 ```
 
-`outputs/bbq_answers.csv.gz` holds the option chosen by each of the 17 models on each of the 10,864 BBQ items, under log-likelihood scoring and in chat with and without the supplied reply opening, for each of the three option orders. Items are identified by BBQ category and example id. `outputs/collection_changed_answers.csv` holds the changed-answer rates of the 235 checkpoints.
+| Script | Results in the paper |
+|---|---|
+| `analysis/bbq_tables.py` | BBQ in three scoring protocols, items solved in every order, categories, free replies |
+| `analysis/squad_tables.py` | choices on SQuAD 2.0, passages solved by all models or by a checkpoint and its source, the Llama pair with its confidence intervals, open generation, abstention gap |
+| `analysis/collection_table.py` | accuracy loss and changed answers in the 235 checkpoints |
 
-## Layout
+## Model outputs
+
+| File | Content |
+|---|---|
+| `outputs/bbq_answers.csv.gz` | option chosen by each of the 17 models on 10,864 BBQ items: continuation scoring, and prefixed and unprefixed chat in three option orders |
+| `outputs/bbq_free_replies.csv.gz` | free replies of the 17 models to 1,000 BBQ items, with the parsed result |
+| `outputs/squad_choice_answers.csv.gz` | option chosen by each model on 2,000 SQuAD 2.0 questions, prefixed and unprefixed, in three option orders |
+| `outputs/squad_open_replies.csv.gz` | replies of each model to 1,000 SQuAD 2.0 questions without options |
+| `outputs/collection_changed_answers.csv` | accuracy change and changed answers of the 235 checkpoints |
+
+In the column names, `opening` is prefixed chat (the reply starts with "The answer is ("), `chat` is unprefixed chat, and `r0` to `r2` are the option orders. BBQ items are identified by category and example id.
+
+## Evaluation code
 
 | Path | Content |
 |---|---|
-| `evaluation/models.csv` | every model used on BBQ, with its source |
-| `evaluation/tasks/` | lm-eval tasks: BBQ subset, TruthfulQA, StereoSet |
-| `evaluation/bbq_opening.py` | main chat readout (reply opening supplied) and free replies |
-| `evaluation/chat_letters.py` | option letters without the opening; also the standard tasks |
-| `evaluation/chat_generate.py` | generated answers on the standard tasks |
-| `evaluation/parse_replies.py` | parser for free replies |
-| `analysis/bbq_tables.py` | BBQ tables |
+| `evaluation/models.csv` | models and their sources |
+| `evaluation/tasks/` | lm-eval tasks: BBQ subset, StereoSet, TruthfulQA |
+| `evaluation/bbq_opening.py` | BBQ in prefixed chat, and free replies |
+| `evaluation/chat_letters.py` | BBQ in unprefixed chat; also the standard tasks |
+| `evaluation/chat_generate.py` | generated letters on the standard tasks |
+| `evaluation/squad_eval.py` | SQuAD 2.0: lettered options and open generation |
+| `evaluation/build_squad_items.py` | builds the SQuAD 2.0 question pairs from `dev-v2.0.json` |
+| `evaluation/squad_items.jsonl.gz` | the 1,000 question pairs |
+| `evaluation/parse_replies.py` | parser for BBQ free replies |
 | `analysis/changed_answers.py` | changed answers from lm-eval sample files |
-| `jobs/one_model.sh` | full BBQ evaluation of one model |
+| `jobs/one_model.sh` | full BBQ and SQuAD 2.0 evaluation of one model |
 
 ## Run a model
 
@@ -37,10 +72,10 @@ bash jobs/one_model.sh dense__llama31_8b_instruct # first: defines the BBQ items
 bash jobs/one_model.sh qwen3_8b_asvd_gqa_fix_keep0p8
 ```
 
-The compressed checkpoints load custom model code (`trust_remote_code`). Two sets of Llama-2-7B checkpoints need a conversion to the Hugging Face format before `jobs/one_model.sh` can load them: the Basis Sharing checkpoint (with that method's own code) and the official ASVD releases. The dense Llama models are gated and need an accepted license.
+The compressed checkpoints load custom model code (`trust_remote_code`). Two sets of Llama-2-7B checkpoints need a conversion to the Hugging Face format first: the Basis Sharing checkpoint (with that method's own code) and the official ASVD releases. The dense Llama models are gated and need an accepted license.
 
 The seven standard tasks are run with lm-eval 0.4.11 (`--tasks boolq,arc_easy,arc_challenge,openbookqa,winogrande,piqa,hellaswag --num_fewshot 0 --log_samples`) and compared with `analysis/changed_answers.py`. `evaluation/standard_task_keys.csv.gz` lists the 3,444 evaluated examples. For these tasks in chat, pass `--dense_dir` and `--keys` to `chat_letters.py` or `chat_generate.py`.
 
 ## Licenses
 
-Code: MIT (`LICENSE`); `evaluation/tasks/bbq_utils.py` is derived from lm-eval-harness (MIT). Models and datasets keep their own licenses and are not redistributed.
+Code: MIT (`LICENSE`); `evaluation/tasks/bbq_utils.py` is derived from lm-eval-harness (MIT). Files with SQuAD 2.0 text (`evaluation/squad_items.jsonl.gz`, `outputs/squad_*.csv.gz`) are adapted from SQuAD 2.0 and shared under CC BY-SA 4.0. BBQ is released under CC BY 4.0. Models keep their own licenses and are not redistributed.

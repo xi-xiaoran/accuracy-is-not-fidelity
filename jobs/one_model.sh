@@ -1,5 +1,5 @@
 #!/bin/bash
-# Full BBQ evaluation of one model of evaluation/models.csv on one GPU. Usage: bash jobs/one_model.sh MODEL_ID
+# Full BBQ and SQuAD 2.0 evaluation of one model of evaluation/models.csv on one GPU. Usage: bash jobs/one_model.sh MODEL_ID
 # Run the dense Llama-3.1-8B-Instruct model first: its sample file defines the BBQ items for all chat scripts.
 set -euo pipefail
 cd "$(dirname "$0")/../evaluation"; ID=$1; OUT=../results/$ID; mkdir -p "$OUT"
@@ -11,3 +11,4 @@ lm-eval run --model hf --model_args "pretrained=$MODEL,dtype=float16" --include_
 case $ID in *llama2*) exit 0;; esac   # base model: log-likelihood only
 python chat_letters.py --model "$MODEL" $TOK --bbq_samples "$BBQ" --out "$OUT/letters.jsonl"
 python bbq_opening.py --model "$MODEL" $TOK --bbq_samples "$BBQ" --old_letters "$OUT/letters.jsonl" --long 1 --out "$OUT/bbq"
+python squad_eval.py --model "$MODEL" $TOK --items squad_items.jsonl.gz --bbq_samples "$BBQ" --old_letters "$OUT/letters.jsonl" --out "$OUT/squad"
