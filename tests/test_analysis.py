@@ -6,6 +6,7 @@ R = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(R / "analysis"), st
 from bbq_tables import answers, summary
 from changed_answers import rates
 from parse_replies import parse_long
+from separation import auroc
 from squad_tables import abstains, choices, load, open_pairs
 
 
@@ -21,6 +22,12 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(U("llama31_8b_instruct_modegpt_keep0p8"), 35.0, delta=0.06)
         self.assertAlmostEqual(U("llama31_8b_instruct_svdllm_v1_alpaca_recover_keep0p8"), 2.0, delta=0.06)
         x, z, _, _ = open_pairs(O, C, "dense__qwen3_8b"); self.assertAlmostEqual(100 * (z.mean() - x.mean()), 57.4, delta=0.06)
+
+        self.assertEqual(len(M), 23); self.assertAlmostEqual(U("qwen3_8b_svdllm_v1_alpaca_recover_keep0p7"), 21.5, delta=0.06)
+
+    def test_separation(self):
+        self.assertEqual(auroc(np.array([2., 3.]), np.array([0., 1.])), 1.0); C = load()[0]; S = pd.read_csv(R / "outputs/squad_unknown_scores.csv.gz"); n = (C.answerable == 0).to_numpy()
+        x = S[[f"dense__llama31_8b_instruct:opening_r{r}" for r in range(3)]].to_numpy(); self.assertAlmostEqual(auroc(x[n].ravel(), x[~n].ravel()), 0.877, delta=0.001)
 
     def test_abstention_rule(self):
         p = 'If the passage does not contain the answer, reply with "unknown".'

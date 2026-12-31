@@ -63,9 +63,10 @@ def main():
         R.append(r)
     show("Choices on all 1,000 paragraphs", R)
 
-    common = np.logical_and.reduce(list(solved.values())); print(f"\nParagraphs whose answerable question every model solves: {common.sum()}")
+    matched = [m["id"] for m in M if m["name"] in ("Dense", "MoDeGPT 0.8", "SVD-LLM (FT) 0.8", "Basis Sharing 0.8", "SVD-LLM 0.8", "SVD-LLM V2 0.8")]
+    common = np.logical_and.reduce([solved[m] for m in matched]); print(f"\nParagraphs whose answerable question the dense models and the five matched configurations solve: {common.sum()}")
     n6 = sum(unk[d, "opening"][common].sum(1) for d in dense.values()); R = []
-    for m in ids:
+    for m in matched:
         x = unk[m, "opening"][common]; R.append(dict(model=name[m], common=100 * x.mean(), both=100 * x[n6 == 6].mean(), partial=100 * x[(n6 > 0) & (n6 < 6)].mean(), neither=100 * x[n6 == 0].mean()))
     show(f"Abstention on these paragraphs, and by dense abstentions: both {(n6 == 6).sum()}, partial {((n6 > 0) & (n6 < 6)).sum()}, neither {(n6 == 0).sum()}", R)
 

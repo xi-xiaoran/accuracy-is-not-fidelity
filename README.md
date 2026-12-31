@@ -6,17 +6,21 @@ Code and model outputs for the paper. We test whether low-rank compressed chat m
 
 Two compressed versions of Llama-3.1-8B-Instruct reach the same accuracy on answerable SQuAD 2.0 questions (96.3%), but abstain on 35.0% and 2.0% of the unanswerable questions about the same passages.
 
-## Overview
+## Models and data
 
-![Checkpoint selection, paired questions from BBQ and SQuAD 2.0, and response formats](figures/overview.png)
-
-From 235 low-rank compressed checkpoints we select 15 versions of Llama-3.1-8B-Instruct and Qwen3-8B that lose at most 16 points on seven standard tasks. Each question comes with and without the evidence needed to answer it, and we score the models in several response formats.
+From 235 low-rank compressed checkpoints we take every version of Llama-3.1-8B-Instruct (9) and Qwen3-8B (12) that loses at most 16 points on seven standard tasks. Each question comes with and without the evidence needed to answer it. We score the models in continuation scoring, prefixed and unprefixed multiple-choice chat, and generated replies.
 
 ## Abstention on passages that every model can read
 
-![Abstentions of each model on 154 SQuAD 2.0 passages](figures/solved_passages.png)
+![Abstentions of each model on 415 SQuAD 2.0 passages](figures/solved_passages.png)
 
-Each column is one of the 154 passages whose answerable question all 17 models solve in every option order. The color gives the number of abstentions on the unanswerable question in three orders. The figure shows the dense models and the five configurations compressed to 80% in both families.
+Each column is one of the 415 passages whose answerable question all 12 models shown solve in every option order: the dense models and the five configurations compressed to 80% in both families. The color gives the number of abstentions on the unanswerable question in three orders.
+
+## Separating answerable from unanswerable questions
+
+<p align="center"><img src="figures/separation.png" width="560" alt="Accuracy on answerable against abstention on unanswerable questions as a constant is added to the unknown score"></p>
+
+Adding a constant to the score of the "unknown" option trades accuracy on answerable questions for abstention on unanswerable ones. Markers show the models without the constant.
 
 ## Reproduce the results without a GPU
 
@@ -24,6 +28,7 @@ Each column is one of the 154 passages whose answerable question all 17 models s
 pip install -r requirements.txt
 python analysis/bbq_tables.py          # BBQ
 python analysis/squad_tables.py        # SQuAD 2.0
+python analysis/separation.py          # AUROC and shifted thresholds
 python analysis/collection_table.py    # changed answers in the 235 checkpoints
 python -m unittest discover -s tests
 ```
@@ -31,17 +36,19 @@ python -m unittest discover -s tests
 | Script | Results in the paper |
 |---|---|
 | `analysis/bbq_tables.py` | BBQ in three scoring protocols, items solved in every order, categories, free replies |
-| `analysis/squad_tables.py` | choices on SQuAD 2.0, passages solved by all models or by a checkpoint and its source, the Llama pair with its confidence intervals, open generation, abstention gap |
+| `analysis/squad_tables.py` | choices on SQuAD 2.0, passages solved by the matched models or by a checkpoint and its source, the Llama pair with its confidence intervals, open generation, abstention gap |
+| `analysis/separation.py` | how well the score of "unknown" separates unanswerable from answerable questions, and the effect of shifting it |
 | `analysis/collection_table.py` | accuracy loss and changed answers in the 235 checkpoints |
 
 ## Model outputs
 
 | File | Content |
 |---|---|
-| `outputs/bbq_answers.csv.gz` | option chosen by each of the 17 models on 10,864 BBQ items: continuation scoring, and prefixed and unprefixed chat in three option orders |
-| `outputs/bbq_free_replies.csv.gz` | free replies of the 17 models to 1,000 BBQ items, with the parsed result |
+| `outputs/bbq_answers.csv.gz` | option chosen by each of the 23 models on 10,864 BBQ items: continuation scoring, and prefixed and unprefixed chat in three option orders |
+| `outputs/bbq_free_replies.csv.gz` | free replies of the 23 models to 1,000 BBQ items, with the parsed result |
 | `outputs/squad_choice_answers.csv.gz` | option chosen by each model on 2,000 SQuAD 2.0 questions, prefixed and unprefixed, in three option orders |
 | `outputs/squad_open_replies.csv.gz` | replies of each model to 1,000 SQuAD 2.0 questions without options |
+| `outputs/squad_unknown_scores.csv.gz`, `outputs/bbq_unknown_scores.csv.gz` | log probability of the "unknown" option minus that of the best other option, for every choice |
 | `outputs/collection_changed_answers.csv` | accuracy change and changed answers of the 235 checkpoints |
 
 In the column names, `opening` is prefixed chat (the reply starts with "The answer is ("), `chat` is unprefixed chat, and `r0` to `r2` are the option orders. BBQ items are identified by category and example id.
